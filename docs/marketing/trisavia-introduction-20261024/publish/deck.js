@@ -1,4 +1,3 @@
-import('/assets/analytics.js').catch(() => {});
 (() => {
   'use strict';
   const dictionaries = window.TRISAVIA_INTRO_CONTENT;

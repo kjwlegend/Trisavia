@@ -62,7 +62,7 @@ test('built pages and the deployed tracker send isolated, sanitized browser page
  const tracker=await readFile(process.env.M1_TEST_UMAMI_SCRIPT!,'utf8');assert.ok(tracker.length>1000);
  const browser=await chromium.launch({headless:true,...(process.env.M1_TEST_CHROMIUM_PATH?{executablePath:process.env.M1_TEST_CHROMIUM_PATH}:{})});t.after(()=>browser.close());
  const app=Fastify();registerSiteRoutes(app,{assetMode:'production',repoRoot:fileURLToPath(new URL('../../',import.meta.url))});t.after(()=>app.close());
- for(const path of ['/','/en/?utm_source=synthetic-secret','/zh-CN/releases','/en/kanban','/intro','/en/intro/sources.html','/owner','/en/owner','/residents/A001','/#handoff=synthetic-secret','/#account','/?code=synthetic-secret']){
+ for(const path of ['/','/en/?utm_source=synthetic-secret','/zh-CN/releases','/en/kanban','/intro','/en/intro/','/en/intro/sources.html','/owner','/en/owner','/residents/A001','/#handoff=synthetic-secret','/#account','/?code=synthetic-secret']){
   const context=await browser.newContext();const sent:any[]=[],loads:string[]=[],violations:string[]=[];
   await context.addInitScript(()=>{document.addEventListener('securitypolicyviolation',e=>(window as any).__analyticsViolations=((window as any).__analyticsViolations??[]).concat(e.blockedURI));});
   await context.route('**/*',async route=>{
@@ -75,13 +75,16 @@ test('built pages and the deployed tracker send isolated, sanitized browser page
     return route.fulfill({body:'{}',contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'}});
    }
    if(url.origin!==origin)return route.abort();
+   // The live /intro alias can serve older shared scripts than localized HTML.
+   if(path==='/en/intro/'&&url.pathname==='/intro/deck.js')return route.fulfill({body:'/* Legacy deck without an analytics entry. */',contentType:'application/javascript'});
+   if(path==='/en/intro/'&&url.pathname==='/intro/content.js')return route.fulfill({status:404,body:'Not found'});
    const response=await app.inject({method:'GET',url:url.pathname+url.search});
    const headers=Object.fromEntries(Object.entries(response.headers).filter(([name])=>!['content-length','transfer-encoding','connection'].includes(name)).map(([name,value])=>[name,String(value)]));
    return route.fulfill({status:response.statusCode,headers,body:response.rawPayload});
   });
   try{
    const page=await context.newPage();await page.goto(origin+path);
-   const tracked=['/','/en/?utm_source=synthetic-secret','/zh-CN/releases','/en/kanban','/intro','/en/intro/sources.html'].includes(path);
+   const tracked=['/','/en/?utm_source=synthetic-secret','/zh-CN/releases','/en/kanban','/intro','/en/intro/','/en/intro/sources.html'].includes(path);
    if(tracked){
     await expect.poll(()=>sent.length,{message:`pageview for ${path}; tracker loads: ${loads.length}`}).toBe(1);assert.equal(loads.length,1,path);
     assert.equal(sent[0].type,'event');assert.equal(sent[0].payload.website,website);assert.equal(sent[0].payload.hostname,'trisavia.kjwlabs.com');assert.equal(sent[0].payload.url,new URL(origin+path).pathname);assert.equal(sent[0].payload.referrer,'');assert.ok(!JSON.stringify(sent).includes('synthetic-secret'));assert.equal(sent[0].payload.name,undefined);
@@ -91,5 +94,5 @@ test('built pages and the deployed tracker send isolated, sanitized browser page
    violations.push(...await page.evaluate(()=>(window as any).__analyticsViolations??[]));assert.deepEqual(violations,[],path);
   }finally{await context.close();}
  }
- t.diagnostic('6 built public pages sent one sanitized pageview each; 6 private/callback entries loaded no tracker. Every browser request was intercepted.');
+ t.diagnostic('7 built public pages sent one sanitized pageview each, including a localized introduction behind legacy shared scripts; 6 private/callback entries loaded no tracker. Every browser request was intercepted.');
 });
