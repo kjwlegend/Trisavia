@@ -1,3 +1,4 @@
+import './analytics.js';
 import {BOARD_COLUMNS, MAP_CARDS, LIFE_CARDS} from './kanban-data.js';
 import {el as element} from './common.js';
 import {msg,t,bindText} from './i18n/core.js';

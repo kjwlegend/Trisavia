@@ -34,14 +34,15 @@ export function registerSiteRoutes(app:FastifyInstance,options:SiteRouteOptions=
  const mode=options.assetMode??process.env.WEB_ASSET_MODE??'source';
  if(mode!=='source'&&mode!=='production')throw new Error('WEB_ASSET_MODE must be source or production');
  const scope=publicHtmlScope(options),production:ProductionWebAssets|undefined=mode==='production'?loadProductionWebAssets(repoRoot,buildRoot,scope):undefined;
- const policies=new WeakMap<FastifyReply,string>();
+ const policies=new WeakMap<FastifyReply,string>(),analyticsPages=new WeakSet<FastifyReply>();
  app.addHook('onSend',async(request,reply,payload)=>{
   reply.header('X-Content-Type-Options','nosniff');
   reply.header('Referrer-Policy','no-referrer');
   // Only file() marks identity-independent public files. Header presence cannot personalize these bytes.
   const publicFile=policies.has(reply)&&(reply.statusCode===200||reply.statusCode===304);
   reply.header('Cache-Control',publicFile?policies.get(reply)!:'no-store');
-  reply.header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  const analyticsOrigin=analyticsPages.has(reply)?' https://stats.kjwlabs.com':'';
+  reply.header('Content-Security-Policy',`default-src 'self'; script-src 'self'${analyticsOrigin}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'${analyticsOrigin}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`);
   // Public files keep the same transport policy with incidental credentials; other authenticated responses remain untouched.
   const type=String(reply.getHeader('Content-Type')??'');
   if(reply.statusCode===200&&(publicFile||anonymous(request))&&['GET','HEAD'].includes(request.method)&&/^(application\/json|image\/svg\+xml|text\/(?:html|javascript|css))\b/.test(type)&&!reply.hasHeader('Content-Encoding')&&(typeof payload==='string'||Buffer.isBuffer(payload))){
@@ -72,6 +73,7 @@ export function registerSiteRoutes(app:FastifyInstance,options:SiteRouteOptions=
  for(const [route,page,name]of [['/','index','index.html'],['/owner','index','index.html'],['/residents/:agentId','resident','resident.html'],['/releases','releases','releases.html'],['/kanban','kanban','kanban.html']] as const){
   const routes=[{url:route,locale:null},...['en','zh-CN'].flatMap(locale=>(route==='/'?['/'+locale,'/'+locale+'/']:['/'+locale+route]).map(url=>({url,locale})))];
   for(const {url,locale}of routes)app.get(url,async(request,reply)=>{
+   if(page!=='resident'&&route!=='/owner')analyticsPages.add(reply);
    const view=route==='/owner'?'owner':page;if(!locale||view==='owner'||view==='resident'||!scope.publicOrigin||!scope.publishedLocales.includes(locale))reply.header('X-Robots-Tag','noindex');
    if(mode==='production'){const expected=locale?production?.localized?.pages[locale]?.[view]??production?.pages[page]:production?.pages[page];return expected?file(request,reply,buildRoot,expected.file,undefined,expected):unavailable(reply);}
    try{const html=await readFile(await containedWebPath(webRoot,name),'utf8');if(!locale)return reply.type('text/html; charset=utf-8').send(legacyPublicHtml(html));const inputs=await publicHtmlInputs({publicRoot:webRoot});return reply.type('text/html; charset=utf-8').send(inputs?localizedPublicHtml(html,{page:view,locale,inputs,scope}):html);}catch{return unavailable(reply);}
@@ -83,6 +85,7 @@ export function registerSiteRoutes(app:FastifyInstance,options:SiteRouteOptions=
  });
  for(const {url,file:name}of INTRO_ROUTES){
   app.get(url,async(request,reply)=>{
+   if(name.endsWith('.html'))analyticsPages.add(reply);
    const cache=name.endsWith('.html')?undefined:'revalidate';
    if(mode==='production'){const expected=production?.intro?.get(name);return expected?file(request,reply,buildRoot,expected.file,cache,expected):unavailable(reply);}
    const root=resolve(await realpath(repoRoot),INTRO_PACKAGE_ROOT,'publish');

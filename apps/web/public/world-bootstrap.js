@@ -1,3 +1,4 @@
+import './analytics.js';
 import {createOwnerEntryStore} from './owner-entry.js';
 const entryStore=createOwnerEntryStore();
 function startupError(text){const message=document.createElement('p');message.className='notice error world-startup-error';message.setAttribute('role','alert');message.textContent=text;document.querySelector('#main').prepend(message);}

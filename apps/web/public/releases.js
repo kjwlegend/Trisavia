@@ -1,3 +1,4 @@
+import './analytics.js';
 import {RELEASES} from './releases-data.js';
 import {el as element} from './common.js';
 import {msg} from './i18n/core.js';
