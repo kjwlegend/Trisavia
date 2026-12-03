@@ -19,7 +19,8 @@
     try {
       const url = new URL(value, location.origin);
       if (url.origin !== location.origin) return null;
-      const path = url.pathname.replace(/^\/(en|zh-CN)(?=\/|$)/, '').replace(/\/$/, '') || '/';
+      const pathname = url.pathname === '/intro/index.html' ? '/intro/' : url.pathname;
+      const path = pathname.replace(/^\/(en|zh-CN)(?=\/|$)/, '').replace(/\/$/, '') || '/';
       // The public introduction keeps its current slide in a numeric fragment.
       if (url.hash && !(path === '/intro' && /^#slide-[1-9]\d{0,2}$/.test(url.hash))) return null;
       // Account callbacks use fragments; unknown query keys also fail closed.
@@ -28,7 +29,7 @@
           && !(key === 'atlas' && value === '1')) return null;
       }
       const title = titles.get(path);
-      return title ? {url: url.pathname, title} : null;
+      return title ? {url: pathname, title} : null;
     } catch { return null; }
   }
   if (!allowed() || !publicPage(location.href) || window.umami

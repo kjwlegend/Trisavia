@@ -18,7 +18,7 @@ function fixture(url=origin+'/',options:{dnt?:string;gpc?:boolean;disabled?:bool
 const payload={website,hostname:'trisavia.kjwlabs.com',url:origin+'/?utm_source=synthetic-secret#removed',title:'Synthetic private title',referrer:'https://example.invalid/private?token=synthetic-secret',screen:'1280x720',language:'en',id:'synthetic-user',tag:'synthetic-tag',extra:'synthetic-secret'};
 
 test('one asynchronous tracker loads only on the exact public HTTPS host and known public routes',()=>{
- for(const path of ['/','/en','/en/','/zh-CN/','/releases','/en/kanban','/intro/','/en/intro#slide-3','/zh-CN/intro/sources.html','/?atlas=1','/?utm_source=synthetic-secret']){
+ for(const path of ['/','/en','/en/','/zh-CN/','/releases','/en/kanban','/intro/','/intro/index.html','/intro/index.html#slide-3','/en/intro#slide-3','/zh-CN/intro/sources.html','/?atlas=1','/?utm_source=synthetic-secret']){
   const f=fixture(origin+path);assert.equal(f.scripts.length,1,path);f.run();assert.equal(f.scripts.length,1,'repeated bootstrap must not load twice');
   const script=f.scripts[0];assert.equal(script.src,'https://stats.kjwlabs.com/script.js');assert.equal(script.async,true);assert.equal(script.defer,true);assert.equal(script.referrerPolicy,'no-referrer');
   assert.equal(script.dataset.websiteId,website);assert.equal(script.dataset.domains,'trisavia.kjwlabs.com');assert.equal(script.dataset.excludeSearch,'true');assert.equal(script.dataset.excludeHash,'true');
@@ -35,6 +35,13 @@ test('only sanitized pageviews survive; private navigation and later opt-out sto
  for(const type of ['identify','error','performance'])assert.equal(send(type,{...payload,url:'/'}),false);
  f.sandbox.location=new URL(origin+'/#account');assert.equal(send('event',{...payload,url:'/'}),false);
  f.sandbox.location=new URL(origin+'/');f.sandbox.navigator.globalPrivacyControl=true;assert.equal(send('event',{...payload,url:'/'}),false);
+});
+
+test('the existing legacy introduction alias uses one public URL without weakening sensitive-entry guards',()=>{
+ const f=fixture(origin+'/intro/index.html#slide-3');
+ const clean=f.sandbox.trisaviaAnalyticsBeforeSend('event',{...payload,url:origin+'/intro/index.html'});
+ assert.equal(clean.url,'/intro/');assert.equal(clean.title,'Trisavia · Introduction');
+ for(const path of ['/intro/index.html?token=synthetic-secret','/intro/index.html#handoff=synthetic-secret','/intro/index.html#unknown','/en/intro/index.html'])assert.equal(fixture(origin+path).scripts.length,0,path);
 });
 
 test('CSP permits the single analytics origin on public HTML and keeps private responses restricted',async()=>{
