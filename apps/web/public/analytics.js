@@ -58,7 +58,8 @@
   };
   document.addEventListener('click', event => {
     if (!event.isTrusted || event.defaultPrevented || event.button !== 0
-      || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !allowed() || !publicPage(location.href)) return;
+      || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !allowed() || !publicPage(location.href)
+      || typeof window.umami?.track !== 'function') return;
     // A later document/window listener can still cancel the default action.
     // A task (not a microtask) waits until the complete dispatch has finished.
     const send = () => {

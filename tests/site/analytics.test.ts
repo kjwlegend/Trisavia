@@ -13,12 +13,13 @@ function fixture(url=origin+'/',options:{dnt?:string;gpc?:boolean;disabled?:bool
  const localStorage={getItem(){if(options.storageError)throw new Error('storage unavailable');return options.disabled?'1':null;}};
  const document={querySelector:()=>scripts[0]??null,createElement:()=>({dataset:{}}),head:{append:(script:any)=>scripts.push(script)},addEventListener:(_type:string,listener:Function)=>listeners.push(listener)};
  const sandbox:any={location,navigator,localStorage,document,URL,setTimeout:(task:Function)=>tasks.push(task),addEventListener:()=>{}};sandbox.window=sandbox;
- const click=(href:string,zone:string,event:Record<string,unknown>={})=>{
+ const flush=()=>{while(tasks.length)tasks.shift()!();};
+ const click=(href:string,zone:string,event:Record<string,unknown>={},flushTasks=true)=>{
   const link:any={href,closest:(selector:string)=>selector==='a[href]'?link:selector===zone?{}:null,hasAttribute:(name:string)=>name==='data-locale-link',matches:(selector:string)=>selector===zone};
   listeners.forEach(listener=>listener({isTrusted:true,button:0,target:link,...event}));
-  while(tasks.length)tasks.shift()!();
+  if(flushTasks)flush();
  };
- const run=()=>runInNewContext(source,sandbox);run();return {sandbox,scripts,run,click,listeners};
+ const run=()=>runInNewContext(source,sandbox);run();return {sandbox,scripts,run,click,listeners,flush};
 }
 const payload={website,hostname:'trisavia.kjwlabs.com',url:origin+'/?utm_source=synthetic-secret#removed',title:'Synthetic private title',referrer:'https://example.invalid/private?token=synthetic-secret',screen:'1280x720',language:'en',id:'synthetic-user',tag:'synthetic-tag',extra:'synthetic-secret'};
 
@@ -81,6 +82,11 @@ test('named actions require an explicit public link click, drop all properties a
  const f=fixture();let calls=0;f.sandbox.umami={track:()=>{calls++;}};
  for(const [target,zone]of [['/owner','#hud-map-menu'],['/residents/A001','#hud-map-menu'],['/agent/entry.md','#hud-map-menu'],['/kanban?token=private','#hud-map-menu'],['/kanban#private','#hud-map-menu'],['/kanban','#account'],['https://other.invalid/kanban','#hud-map-menu']] as const)f.click(new URL(target,origin).href,zone);
  assert.equal(calls,0);
+ const late=fixture(),lateEvents:any[]=[];
+ late.click(origin+'/kanban','#hud-map-menu',{},false);
+ late.sandbox.umami={track:(name:string)=>{const result=late.sandbox.trisaviaAnalyticsBeforeSend('event',{website,hostname:'trisavia.kjwlabs.com',name});if(result)lateEvents.push(result);}};
+ late.flush();assert.equal(lateEvents.length,0,'SDK becoming ready before timers run must not replay an earlier click');
+ late.click(origin+'/kanban','#hud-map-menu');assert.equal(lateEvents.length,1,'a new ready-time click is still eligible');
 });
 
 test('CSP permits the single analytics origin on public HTML and keeps private responses restricted',async()=>{
@@ -224,6 +230,19 @@ test('built public links emit four property-free actions and respect initial opt
    assert.equal(f.events()[0].payload.name,'world_map_link_click','cancelled action did not consume the once-per-document allowance');
   }finally{await f.context.close();}
  }
+ const lateSdk=await open('/en/kanban');
+ try{
+  await expect.poll(()=>lateSdk.sent.length).toBe(1);
+  await lateSdk.page.evaluate(()=>{
+   const w=window as any,readySdk=w.umami;w.umami=undefined;
+   window.addEventListener('click',()=>{w.umami=readySdk;},{once:true});
+  });
+  await follow(lateSdk,'.product-header a[data-locale-link="/?atlas=1"]');
+  await lateSdk.page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,0)));
+  assert.equal(await lateSdk.page.evaluate(()=>typeof (window as any).umami?.track),'function');
+  assert.equal(lateSdk.events().length,0,'a real click before SDK readiness must be discarded even if a later listener initializes the SDK');
+  await follow(lateSdk,'.product-header a[data-locale-link="/?atlas=1"]');await expect.poll(()=>lateSdk.events().length).toBe(1);
+ }finally{await lateSdk.context.close();}
  for(const [target,eventName]of [['/en/?atlas=1','world_map_link_click'],['/en/releases','release_notes_link_click']] as const){
  const sameTab=await open('/en/kanban');
  try{
@@ -245,5 +264,5 @@ test('built public links emit four property-free actions and respect initial opt
   assert.deepEqual(captured,{method:'POST',keepalive:true,event:{type:'event',payload:{website,hostname:'trisavia.kjwlabs.com',name:eventName}}});assert.deepEqual(sameTab.writes,[]);
  }finally{await sameTab.context.close();}
  }
- t.diagnostic('4 real public link navigations, 3 initial opt-outs, 3 withdrawal/resume cases, 1 non-production host, 2 later cancellation cases and 2 same-tab navigations passed; all requests fulfilled locally, no production collection.');
+ t.diagnostic('4 real public link navigations, 3 initial opt-outs, 3 withdrawal/resume cases, 1 non-production host, 2 later cancellation cases, 1 late SDK initialization and 2 same-tab navigations passed; all requests fulfilled locally, no production collection.');
 });
