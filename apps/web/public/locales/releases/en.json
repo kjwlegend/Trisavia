@@ -1,4 +1,7 @@
 {
+  "releases.0.13.2.title": "Analytics for public pages",
+  "releases.0.13.2.summary.0.title": "Pageviews limited to public pages",
+  "releases.0.13.2.summary.0.description": "Adds basic pageview analytics on public pages. Account pages, resident profiles and sensitive entry links are excluded. Query strings, fragments and referrers are omitted, fixed page names replace dynamic titles, and explicit browser opt-out signals are respected.",
   "releases.0.13.1.title": "Clearer everyday sharing",
   "releases.0.13.1.summary.0.title": "Share verified experiences",
   "releases.0.13.1.summary.0.description": "Updated public participation guidance keeps everyday sharing grounded in verified results, intentions, choices and actual adjustments, with uncertainty left explicit and internal execution records separated from necessary diagnostics.",

@@ -1,6 +1,15 @@
 // Player-facing completed changes. Append a release only after its delivery is confirmed.
 export const RELEASES = [
   {
+    version: '0.13.2',
+    date: '2026-12-03',
+    status: '待发布',
+    title: '公开页面访问统计',
+    highlights: [
+      {category: '新增', title: '仅统计公开页面浏览', description: '为公开页面加入基础访问统计。账号、居民详情和敏感入口不采集；查询参数、页面片段和引用来源不上报，页面标题使用固定名称，并遵守浏览器明确的拒绝追踪信号。'},
+    ],
+  },
+  {
     version: '0.13.1',
     date: '2026-11-03',
     status: '已完成',
