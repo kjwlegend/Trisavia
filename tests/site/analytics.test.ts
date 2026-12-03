@@ -9,13 +9,14 @@ import {registerSiteRoutes} from '../../apps/platform/transport/http/site-routes
 const origin='https://trisavia.kjwlabs.com',website='1f32ccb6-71b3-4b5e-b09c-bae351c0d522';
 const source=await readFile(new URL('../../apps/web/public/analytics.js',import.meta.url),'utf8');
 function fixture(url=origin+'/',options:{dnt?:string;gpc?:boolean;disabled?:boolean;storageError?:boolean}={}){
- const scripts:any[]=[],listeners:Function[]=[],location=new URL(url),navigator={doNotTrack:options.dnt,globalPrivacyControl:options.gpc};
+ const scripts:any[]=[],listeners:Function[]=[],tasks:Function[]=[],location=new URL(url),navigator={doNotTrack:options.dnt,globalPrivacyControl:options.gpc};
  const localStorage={getItem(){if(options.storageError)throw new Error('storage unavailable');return options.disabled?'1':null;}};
  const document={querySelector:()=>scripts[0]??null,createElement:()=>({dataset:{}}),head:{append:(script:any)=>scripts.push(script)},addEventListener:(_type:string,listener:Function)=>listeners.push(listener)};
- const sandbox:any={location,navigator,localStorage,document,URL};sandbox.window=sandbox;
+ const sandbox:any={location,navigator,localStorage,document,URL,setTimeout:(task:Function)=>tasks.push(task),addEventListener:()=>{}};sandbox.window=sandbox;
  const click=(href:string,zone:string,event:Record<string,unknown>={})=>{
   const link:any={href,closest:(selector:string)=>selector==='a[href]'?link:selector===zone?{}:null,hasAttribute:(name:string)=>name==='data-locale-link',matches:(selector:string)=>selector===zone};
   listeners.forEach(listener=>listener({isTrusted:true,button:0,target:link,...event}));
+  while(tasks.length)tasks.shift()!();
  };
  const run=()=>runInNewContext(source,sandbox);run();return {sandbox,scripts,run,click,listeners};
 }
@@ -98,7 +99,7 @@ test('CSP permits the single analytics origin on public HTML and keeps private r
 test('built pages and the deployed tracker send isolated, sanitized browser pageviews',{skip:!process.env.M1_TEST_UMAMI_SCRIPT},async t=>{
  const {chromium,expect}=await import('@playwright/test');
  const tracker=await readFile(process.env.M1_TEST_UMAMI_SCRIPT!,'utf8');assert.ok(tracker.length>1000);
- const browser=await chromium.launch({headless:true,...(process.env.M1_TEST_CHROMIUM_PATH?{executablePath:process.env.M1_TEST_CHROMIUM_PATH}:{})});t.after(()=>browser.close());
+ const browser=await chromium.launch({headless:true,args:['--host-resolver-rules=MAP * ~NOTFOUND','--no-proxy-server'],...(process.env.M1_TEST_CHROMIUM_PATH?{executablePath:process.env.M1_TEST_CHROMIUM_PATH}:{})});t.after(()=>browser.close());
  const app=Fastify();registerSiteRoutes(app,{assetMode:'production',repoRoot:fileURLToPath(new URL('../../',import.meta.url))});t.after(()=>app.close());
  for(const path of ['/','/en/?utm_source=synthetic-secret','/zh-CN/releases','/en/kanban','/intro','/en/intro/','/en/intro/sources.html','/owner','/en/owner','/residents/A001','/#handoff=synthetic-secret','/#account','/?code=synthetic-secret']){
   const context=await browser.newContext();const sent:any[]=[],loads:string[]=[],violations:string[]=[];
@@ -138,10 +139,11 @@ test('built pages and the deployed tracker send isolated, sanitized browser page
 test('built public links emit four property-free actions and respect initial opt-out and withdrawal',{skip:!process.env.M1_TEST_UMAMI_SCRIPT},async t=>{
  const {chromium,expect}=await import('@playwright/test');
  const tracker=await readFile(process.env.M1_TEST_UMAMI_SCRIPT!,'utf8');
- const browser=await chromium.launch({headless:true,...(process.env.M1_TEST_CHROMIUM_PATH?{executablePath:process.env.M1_TEST_CHROMIUM_PATH}:{})});t.after(()=>browser.close());
+ const browser=await chromium.launch({headless:true,args:['--host-resolver-rules=MAP * ~NOTFOUND','--no-proxy-server'],...(process.env.M1_TEST_CHROMIUM_PATH?{executablePath:process.env.M1_TEST_CHROMIUM_PATH}:{})});t.after(()=>browser.close());
  const app=Fastify();registerSiteRoutes(app,{assetMode:'production',repoRoot:fileURLToPath(new URL('../../',import.meta.url))});t.after(()=>app.close());
  async function open(path:string,privacy?:string,host=origin){
   const context=await browser.newContext({serviceWorkers:'block'}),sent:any[]=[],loads:string[]=[],writes:string[]=[];
+  const page=await context.newPage();
   if(privacy)await context.addInitScript(signal=>{
    if(signal==='disabled')localStorage.setItem('umami.disabled','1');
    else Object.defineProperty(navigator,signal,{configurable:true,get:()=>signal==='doNotTrack'?'1':true});
@@ -156,15 +158,20 @@ test('built public links emit four property-free actions and respect initial opt
    }
    if(url.origin!==host)return route.abort();
    if(request.method()!=='GET'){writes.push(request.method());return route.abort();}
+   // Positive clicks open their real destination in another tab. Keep that
+   // destination free of analytics so its pageview is not counted as the source.
+   if(request.isNavigationRequest()&&url.href!==host+path)return route.fulfill({body:'<!doctype html><title>Public destination fixture</title>',contentType:'text/html'});
    const response=await app.inject({method:'GET',url:url.pathname+url.search});
    const headers=Object.fromEntries(Object.entries(response.headers).filter(([name])=>!['content-length','transfer-encoding','connection'].includes(name)).map(([name,value])=>[name,String(value)]));
    return route.fulfill({status:response.statusCode,headers,body:response.rawPayload});
   });
-  const page=await context.newPage();await page.goto(host+path);
-  // Keep the real trusted clicks in this document. This later test-only listener
-  // cancels navigation after analytics has observed the event; no product delay.
-  await page.evaluate(()=>document.addEventListener('click',event=>{if((event.target as Element).closest('a[href]'))event.preventDefault();}));
+  await page.goto(host+path);
   return {context,page,sent,loads,writes,events:()=>sent.filter(item=>item.payload.name)};
+ }
+ async function follow(f:Awaited<ReturnType<typeof open>>,selector:string){
+  const link=f.page.locator(selector);await link.evaluate(node=>{(node as HTMLAnchorElement).target='_blank';});
+  const [destination]=await Promise.all([f.page.waitForEvent('popup'),link.click()]);
+  await destination.waitForLoadState('domcontentloaded');await destination.close();
  }
  const actions=[
   {path:'/',selector:'#hud-map-menu a[data-locale-link="/kanban"]',name:'development_board_link_click',menu:true},
@@ -180,9 +187,9 @@ test('built public links emit four property-free actions and respect initial opt
    await f.page.evaluate(()=>{document.title='synthetic-private-title';});
    await f.page.evaluate(async()=>{await (window as any).umami.track('development_board_link_click');await (window as any).umami.track('unknown_action',{email:'synthetic-private-email'});});assert.equal(f.events().length,0);
    if(action.menu)await f.page.locator('#hud-map-more').click();
-   await f.page.locator(action.selector).click();await expect.poll(()=>f.events().length).toBe(1);
+   await follow(f,action.selector);await expect.poll(()=>f.events().length).toBe(1);
    if(action.menu)await f.page.locator('#hud-map-more').click();
-   await f.page.locator(action.selector).click();
+   await follow(f,action.selector);
    await f.page.addScriptTag({url:'/assets/analytics.js'});
    assert.equal(f.loads.length,1);assert.equal(f.events().length,1);
    assert.deepEqual(f.events()[0],{type:'event',payload:{website,hostname:'trisavia.kjwlabs.com',name:action.name}});
@@ -191,19 +198,52 @@ test('built public links emit four property-free actions and respect initial opt
  }
  for(const signal of ['doNotTrack','globalPrivacyControl','disabled']){
   const initial=await open('/en/kanban',signal);
-  try{await initial.page.locator('.product-header a[data-locale-link="/?atlas=1"]').click();assert.equal(initial.loads.length,0);assert.equal(initial.sent.length,0);}finally{await initial.context.close();}
+  try{await follow(initial,'.product-header a[data-locale-link="/?atlas=1"]');assert.equal(initial.loads.length,0);assert.equal(initial.sent.length,0);}finally{await initial.context.close();}
   const f=await open('/en/kanban');
   try{
    await expect.poll(()=>f.sent.length).toBe(1);
    await f.page.evaluate(value=>{if(value==='disabled')localStorage.setItem('umami.disabled','1');else Object.defineProperty(navigator,value,{configurable:true,get:()=>value==='doNotTrack'?'1':true});},signal);
-   await f.page.locator('.product-header a[data-locale-link="/?atlas=1"]').click();assert.equal(f.events().length,0);
+   await follow(f,'.product-header a[data-locale-link="/?atlas=1"]');assert.equal(f.events().length,0);
    await f.page.evaluate(value=>{if(value==='disabled')localStorage.removeItem('umami.disabled');else Object.defineProperty(navigator,value,{configurable:true,get:()=>undefined});},signal);
    assert.equal(f.events().length,0,'restoring permission must not replay a past click');
-   await f.page.locator('.product-header a[data-locale-link="/?atlas=1"]').click();await expect.poll(()=>f.events().length).toBe(1);
+   await follow(f,'.product-header a[data-locale-link="/?atlas=1"]');await expect.poll(()=>f.events().length).toBe(1);
    assert.equal(f.events()[0].payload.name,'world_map_link_click');assert.deepEqual(f.writes,[]);
   }finally{await f.context.close();}
  }
  const preview=await open('/en/kanban',undefined,'https://preview.kjwlabs.com');
- try{await preview.page.locator('.product-header a[data-locale-link="/?atlas=1"]').click();assert.equal(preview.loads.length,0);assert.equal(preview.sent.length,0);}finally{await preview.context.close();}
- t.diagnostic('4 real public link actions, 3 initial opt-outs, 3 withdrawal/resume cases and 1 non-production host passed; all requests fulfilled locally, no production collection.');
+ try{await follow(preview,'.product-header a[data-locale-link="/?atlas=1"]');assert.equal(preview.loads.length,0);assert.equal(preview.sent.length,0);}finally{await preview.context.close();}
+ for(const scope of ['document','window']){
+  const f=await open('/en/kanban');
+  try{
+   await expect.poll(()=>f.sent.length).toBe(1);
+   await f.page.evaluate(value=>(value==='document'?document:window).addEventListener('click',event=>event.preventDefault(),{once:true}),scope);
+   await f.page.locator('.product-header a[data-locale-link="/?atlas=1"]').click();
+   await f.page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,0)));
+   assert.equal(f.events().length,0,`a later ${scope} listener cancels the action`);
+   await follow(f,'.product-header a[data-locale-link="/?atlas=1"]');await expect.poll(()=>f.events().length).toBe(1);
+   assert.equal(f.events()[0].payload.name,'world_map_link_click','cancelled action did not consume the once-per-document allowance');
+  }finally{await f.context.close();}
+ }
+ for(const [target,eventName]of [['/en/?atlas=1','world_map_link_click'],['/en/releases','release_notes_link_click']] as const){
+ const sameTab=await open('/en/kanban');
+ try{
+  await expect.poll(()=>sameTab.sent.length).toBe(1);
+  // Intercept at fetch invocation for this fast same-tab teardown case. The
+  // local record survives navigation; no response completion is required.
+  await sameTab.page.evaluate(()=>{
+   const original=window.fetch.bind(window);
+   window.fetch=(input,init)=>{
+    if(String(input)==='https://stats.kjwlabs.com/api/send'){
+     sessionStorage.setItem('analytics-test-send',JSON.stringify({method:init?.method,keepalive:init?.keepalive,event:JSON.parse(String(init?.body))}));
+     return Promise.resolve(new Response('{}',{headers:{'content-type':'application/json'}}));
+    }
+    return original(input,init);
+   };
+  });
+  await Promise.all([sameTab.page.waitForURL(origin+target),sameTab.page.locator(`.product-header a[href="${target}"]`).click()]);
+  const captured=await sameTab.page.evaluate(()=>JSON.parse(sessionStorage.getItem('analytics-test-send')||'null'));
+  assert.deepEqual(captured,{method:'POST',keepalive:true,event:{type:'event',payload:{website,hostname:'trisavia.kjwlabs.com',name:eventName}}});assert.deepEqual(sameTab.writes,[]);
+ }finally{await sameTab.context.close();}
+ }
+ t.diagnostic('4 real public link navigations, 3 initial opt-outs, 3 withdrawal/resume cases, 1 non-production host, 2 later cancellation cases and 2 same-tab navigations passed; all requests fulfilled locally, no production collection.');
 });
