@@ -1,5 +1,7 @@
 # 稳定会话与未来执行登记
 
+> 历史资料。新任务按[开发与发布](development-guidelines.md)执行。本页保留当时的分工和记录。
+
 日期：2026-10-14 · 七个 WS 均为真实独立本地会话，保留用于后续用户反馈。当前只维护 Markdown，未来实施资源尚未分配。
 
 产品阅读从[四层索引](../INDEX.md)开始。执行规则见根 [AGENTS.md](../../AGENTS.md)及[未来协作与开发规范](development-guidelines.md)。本表是 WS 负责人调度映射：使用 Codex `threadId`，不使用临时 sub-agent 名称或虚构运行时 agent UUID。

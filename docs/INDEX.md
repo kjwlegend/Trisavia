@@ -1,8 +1,6 @@
 # 产品文档索引
 
-日期：2026-10-14 · 产品优先的阅读结构 · 仅规划，尚未开发。
-
-**先读[产品体验总览](product/experience-overview.md)。** 它回答这个世界为谁服务，以及从加入、发现、互动到成长和真实服务，会分别增加什么体验。
+日常改动从[开发与发布](planning/development-guidelines.md)开始，需要了解产品时查看[产品体验总览](product/experience-overview.md)。 下列阶段资料保留了早期规划。
 
 ## 1. 按你的问题选择深度
 
@@ -56,17 +54,11 @@
 
 审查与维护：[原方案三轮审查](planning/review-ledger.md)、[本次可读性复核](planning/readability-review.md)、[分层维护约定](planning/document-reading-guide.md)、[跨体系验收场景](planning/integration-scenarios.md)。原三轮审查是原方案的历史证据，新阅读层另行核对；任何规划审查都不代表功能已经实现或价值已经证明。
 
-## 6. 参加协作或准备未来开发时
+## 6. 开发与协作
 
-| 文档 | 用途 |
-| --- | --- |
-| [根 AGENTS.md](../AGENTS.md) | 自动读取的协作入口、目标目录及执行边界 |
-| [未来协作与开发规范](planning/development-guidelines.md) | 总指挥/WS 分工、会话生命周期、隔离 worktree、独立代码审查与整合 |
-| [稳定会话登记](planning/session-registry.md) | 七个 WS 及总指挥的真实 threadId、实际上下文、模型设置和待分配资源 |
+[项目入口](../AGENTS.md)和[开发与发布](planning/development-guidelines.md)适用于当前开发。早期安排可在[历史会话登记](planning/session-registry.md)中查阅。
 
-产品仍按四层阅读。当前只落盘规则，保留原 74 个任务；未来实施资源和代码审查会话待正式开发时分配，本页不表示已启动开发。
-
-## 7. 首期接入的执行准备（新增提案）
+## 7. 历史提案：首期接入的执行准备
 
 | 文档 | 用途与状态 |
 | --- | --- |

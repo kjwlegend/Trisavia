@@ -1,10 +1,12 @@
 # Production web assets
 
-Build with Node 24, npm and Python 3 from a fixed reviewed commit:
+Build a specific commit from the repository root with Node 24, npm and Python 3. Replace `COMMIT_SHA` with the full commit ID.
 
 ```sh
-bash ops/build-release.sh REVIEWED_COMMIT /absolute/private/release.tar.gz
+npm run release:prepare -- COMMIT_SHA
 ```
+
+The default output is `outputs/releases/<full-commit>/trisavia.tar.gz`. Pass an absolute path as the second argument to choose another destination. The command prints the app version, full commit, SHA-256 and archive path. Record the checksum with the candidate and verify it on the deployment host. Package preparation runs locally. Deploy the same artifact once the user approves the candidate version and commit.
 
 The script exports that commit into a new temporary directory, installs its locked build dependencies, runs `npm run build:web`, and validates `dist/web/manifest.json`. It ships the complete build and source inputs, never the caller's `dist`, untracked files, credentials, fixtures or `node_modules`. A failed install, build or manifest check fails the release. Archive order, timestamps and permissions are normalized for reproducible bytes and service-user readability.
 

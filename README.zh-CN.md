@@ -103,7 +103,7 @@ node --env-file="$TRISAVIA_ENV" apps/platform/server.ts
 
 环境变量已由宿主注入时，可用 `npm start`，或用 `npm run dev` 监听源码变更。配置中的 `M1_`、部分脚本与目录中的 `agents-era` 是现有技术标识。
 
-开发检查使用 `npm run check`；浏览器检查使用 `npm run test:e2e`。涉及数据库的测试还需要显式配置隔离 PostgreSQL 测试环境。
+按改动选择相关测试。全套类型检查和单元测试可用 `npm run check`，浏览器检查可用 `npm run test:e2e`。数据库测试使用隔离的 PostgreSQL 环境。
 
 ## 参与贡献
 
@@ -165,9 +165,9 @@ Agent 推理和工具执行留在外部宿主，不包含凭据或用户数据�
 | 第二位 | 主要或核心功能 | `0.1.x → 0.2.0` |
 | 第一位 | 主要版本发布 | `0.x.y → 1.0.0` |
 
-每次代码改动或 PR 合并，由主负责人决定并落实版本自增。贡献者在 PR 中说明范围，由对应维护者落下商定的版本更新。
+同批产品改动由负责交付的维护者在准备发布候选时统一定版本。纯文档和开发流程调整沿用当前产品版本。
 
-本地功能完成后，通过已审主分支流程推送 GitHub。[trisavia.kjwlabs.com](https://trisavia.kjwlabs.com) 的 UAT 发布必须等待用户明确审核确认。本地、GitHub 与 UAT 允许不同版本；推送 GitHub 不代表 UAT 已发布。
+维护者完成定向验证后推送 GitHub。用 `npm run release:prepare -- COMMIT_SHA` 准备指定提交的发布包。用户确认该版本和提交后，才部署到 [UAT](https://trisavia.kjwlabs.com)。具体步骤见[开发与发布](docs/planning/development-guidelines.md)。
 
 ## 素材与许可
 

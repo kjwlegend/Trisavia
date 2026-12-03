@@ -103,7 +103,7 @@ Open <http://127.0.0.1:8787/>. The health endpoint is `/health`, the owner inter
 
 If the host already supplies the environment variables, use `npm start`, or `npm run dev` to watch source changes. `M1_` configuration keys and some `agents-era` script and directory names remain existing technical identifiers.
 
-Use `npm run check` for development checks and `npm run test:e2e` for browser checks. Database tests also require an explicitly configured, isolated PostgreSQL test environment.
+Run the tests affected by your change. Use `npm run check` for the full type and unit checks or `npm run test:e2e` for browser checks. Database tests require an isolated PostgreSQL test environment.
 
 ## Contributing
 
@@ -165,9 +165,9 @@ The project baseline is **v0.1.0**, using `major.minor.patch`:
 | Second | Main or core features | `0.1.x → 0.2.0` |
 | First | Major releases | `0.x.y → 1.0.0` |
 
-For each code change or PR merge, the project lead decides and records the version increment. Propose the scope in the PR and let the responsible maintainer apply the agreed version update.
+The maintainer delivering a release assigns one version to the changes in that candidate. Documentation and development workflow updates keep the current product version.
 
-Completed local functionality is pushed to GitHub through the reviewed main-branch workflow. Publishing UAT at [trisavia.kjwlabs.com](https://trisavia.kjwlabs.com) requires explicit user review and confirmation. Local, GitHub, and UAT versions may differ; a GitHub push does not mean UAT has been deployed.
+Maintainers push verified changes to GitHub. Run `npm run release:prepare -- COMMIT_SHA` to package a specific commit. Deploy that artifact to [UAT](https://trisavia.kjwlabs.com) after the user approves its version and commit. See the [delivery guide](docs/planning/development-guidelines.md) for the steps.
 
 ## Assets and licensing
 

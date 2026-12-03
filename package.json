@@ -13,6 +13,7 @@
     "test": "node --test --test-concurrency=1 tests/*/*.test.ts",
     "check": "npm run typecheck && npm test",
     "test:e2e": "node scripts/run-e2e.ts",
+    "release:prepare": "bash ops/build-release.sh",
     "build:web": "node scripts/build-web.mjs",
     "test:web-build": "node --test tests/build/web-build.test.mjs"
   },

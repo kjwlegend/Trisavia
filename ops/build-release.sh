@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
-[[ $# -eq 2 ]] || { echo 'Usage: build-release.sh revision absolute-output.tar.gz' >&2; exit 1; }
+[[ $# -ge 1 && $# -le 2 ]] || { echo 'Usage: build-release.sh revision [absolute-output.tar.gz]' >&2; exit 1; }
 repo=$(git rev-parse --show-toplevel)
 revision=$(git -C "$repo" rev-parse --verify --end-of-options "$1^{commit}")
-output=$2
+output=${2-"$repo/outputs/releases/$revision/trisavia.tar.gz"}
 [[ "$output" = /* ]] || { echo 'Output must be an absolute path.' >&2; exit 1; }
 node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) { console.error("Node 24 is required to build a production release."); process.exit(1); }'
 stage=$(mktemp -d)
@@ -57,5 +57,6 @@ finally:
     if temporary.exists():
         temporary.unlink()
 PY
-printf 'revision=%s\n' "$revision"
+version=$(node -p 'require(process.argv[1]).version' "$stage/package.json")
+printf 'version=%s\nrevision=%s\n' "$version" "$revision"
 shasum -a 256 "$output"
